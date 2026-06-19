@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>PDF Converter</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;background:#0f0f13;display:flex;align-items:center;justify-content:center;font-family:'Segoe UI',system-ui,sans-serif;color:#e2e8f0}
+.card{background:#1a1a24;border:1px solid #2d2d3d;border-radius:20px;padding:48px 52px;width:540px;box-shadow:0 24px 80px rgba(0,0,0,0.5)}
+.logo{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+h1{font-size:1.5rem;font-weight:700;color:#fff;letter-spacing:-.3px}
+.subtitle{font-size:.875rem;color:#6b7280;margin-bottom:32px;margin-top:4px}
+#drop-zone{border:2px dashed #3b3b55;border-radius:14px;padding:40px 24px;text-align:center;cursor:pointer;transition:all .2s;background:#12121a;position:relative}
+#drop-zone:hover,#drop-zone.drag-over{border-color:#6366f1;background:#1a1a2e}
+#drop-zone.has-file{border-color:#22c55e;background:#0f1f17}
+.drop-icon{width:48px;height:48px;margin:0 auto 16px;background:#1e1e30;border-radius:12px;display:flex;align-items:center;justify-content:center}
+.drop-zone-text{font-size:.95rem;color:#94a3b8;line-height:1.6}
+.drop-zone-text strong{color:#a5b4fc}
+.badge{display:inline-block;background:#2d2d3d;color:#94a3b8;font-size:.72rem;padding:3px 10px;border-radius:100px;margin-top:12px;letter-spacing:.5px}
+#file-input{display:none}
+#file-info{display:none;margin-top:20px;background:#12121a;border:1px solid #2d2d3d;border-radius:10px;padding:14px 16px;align-items:center;gap:12px}
+#file-info.visible{display:flex}
+.file-icon{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;letter-spacing:.5px;flex-shrink:0}
+.file-icon.ipynb{background:#f59e0b22;color:#f59e0b}
+.file-icon.py{background:#3b82f622;color:#60a5fa}
+.file-meta{flex:1;overflow:hidden}
+.file-name{font-size:.875rem;font-weight:600;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file-size{font-size:.75rem;color:#6b7280;margin-top:2px}
+.remove-btn{background:none;border:none;color:#6b7280;cursor:pointer;font-size:1.1rem;padding:4px;border-radius:4px;transition:color .15s}
+.remove-btn:hover{color:#ef4444}
+#convert-btn{margin-top:24px;width:100%;padding:14px;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border:none;border-radius:12px;font-size:1rem;font-weight:600;cursor:pointer;transition:opacity .2s,transform .1s;display:flex;align-items:center;justify-content:center;gap:8px}
+#convert-btn:disabled{opacity:.45;cursor:not-allowed}
+#convert-btn:not(:disabled):hover{opacity:.9;transform:translateY(-1px)}
+#progress-wrap{margin-top:20px;display:none}
+.progress-bar-track{background:#2d2d3d;border-radius:100px;height:6px;overflow:hidden}
+.progress-bar-fill{height:100%;border-radius:100px;background:linear-gradient(90deg,#6366f1,#8b5cf6);animation:indeterminate 1.4s infinite}
+@keyframes indeterminate{0%{transform:translateX(-100%);width:60%}100%{transform:translateX(200%);width:60%}}
+.progress-label{font-size:.8rem;color:#6b7280;margin-top:8px;text-align:center}
+#status{margin-top:16px;border-radius:10px;padding:12px 16px;font-size:.875rem;display:none}
+#status.success{background:#0f2d1a;border:1px solid #166534;color:#86efac;display:flex;align-items:center;gap:8px}
+#status.error{background:#2d0f0f;border:1px solid #7f1d1d;color:#fca5a5;display:flex;align-items:center;gap:8px}
+#download-btn{margin-top:16px;width:100%;padding:13px;background:#16a34a;color:#fff;border:none;border-radius:12px;font-size:.95rem;font-weight:600;cursor:pointer;transition:opacity .2s;display:none;align-items:center;justify-content:center;gap:8px}
+#download-btn:hover{opacity:.88}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">
+    <svg width="32" height="32" viewBox="0 0 32 32" fill="none"><rect width="32" height="32" rx="8" fill="#6366f1"/><path d="M9 8h9l5 5v11a1 1 0 01-1 1H9a1 1 0 01-1-1V9a1 1 0 011-1z" fill="#fff" opacity=".9"/><path d="M18 8l5 5h-4a1 1 0 01-1-1V8z" fill="#c7d2fe"/><path d="M12 17h8M12 20h5" stroke="#6366f1" stroke-width="1.5" stroke-linecap="round"/></svg>
+    <h1>PDF Converter</h1>
+  </div>
+  <p class="subtitle">Convert Jupyter Notebooks &amp; Python scripts to PDF — runs entirely in your browser</p>
+
+  <div id="drop-zone" role="button" tabindex="0">
+    <div class="drop-icon">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#6366f1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg>
+    </div>
+    <div class="drop-zone-text"><strong>Drag &amp; drop your file here</strong><br>or click to browse</div>
+    <span class="badge">.ipynb &nbsp;·&nbsp; .py</span>
+    <input type="file" id="file-input" accept=".ipynb,.py"/>
+  </div>
+
+  <div id="file-info">
+    <div class="file-icon" id="file-type-badge"></div>
+    <div class="file-meta">
+      <div class="file-name" id="file-name-label"></div>
+      <div class="file-size" id="file-size-label"></div>
+    </div>
+    <button class="remove-btn" id="remove-btn">✕</button>
+  </div>
+
+  <button id="convert-btn" disabled>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+    Convert to PDF
+  </button>
+
+  <div id="progress-wrap">
+    <div class="progress-bar-track"><div class="progress-bar-fill"></div></div>
+    <div class="progress-label">Converting… please wait</div>
+  </div>
+
+  <div id="status"></div>
+
+  <button id="download-btn">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+    Download PDF
+  </button>
+</div>
+
+<script>
+const { jsPDF } = window.jspdf;
+
+// ── UI refs ───────────────────────────────────────────────────────────────────
+const dropZone   = document.getElementById('drop-zone');
+const fileInput  = document.getElementById('file-input');
+const fileInfo   = document.getElementById('file-info');
+const fileNameEl = document.getElementById('file-name-label');
+const fileSizeEl = document.getElementById('file-size-label');
+const fileBadge  = document.getElementById('file-type-badge');
+const removeBtn  = document.getElementById('remove-btn');
+const convertBtn = document.getElementById('convert-btn');
+const progWrap   = document.getElementById('progress-wrap');
+const statusEl   = document.getElementById('status');
+const dlBtn      = document.getElementById('download-btn');
+
+let selectedFile = null;
+let pdfBlob      = null;
+
+function fmt(b){ return b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':(b/1048576).toFixed(2)+' MB'; }
+
+function setFile(file){
+  const ext = file.name.split('.').pop().toLowerCase();
+  if(!['ipynb','py'].includes(ext)){ showStatus('error','Only .ipynb and .py files are supported.'); return; }
+  selectedFile = file;
+  fileNameEl.textContent = file.name;
+  fileSizeEl.textContent = fmt(file.size);
+  fileBadge.textContent  = '.'+ext;
+  fileBadge.className    = 'file-icon '+ext;
+  fileInfo.classList.add('visible');
+  dropZone.classList.add('has-file');
+  convertBtn.disabled = false;
+  clearStatus(); hideDl();
+}
+
+function clearFile(){
+  selectedFile = null; fileInput.value='';
+  fileInfo.classList.remove('visible');
+  dropZone.classList.remove('has-file');
+  convertBtn.disabled = true;
+  clearStatus(); hideDl();
+}
+
+function showStatus(type, msg){
+  const icon = type==='success'
+    ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
+    : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+  statusEl.className = type;
+  statusEl.innerHTML = icon + msg;
+  statusEl.style.display = 'flex';
+}
+function clearStatus(){ statusEl.style.display='none'; statusEl.className=''; }
+function hideDl(){ dlBtn.style.display='none'; pdfBlob=null; }
+
+// Drag & drop
+dropZone.addEventListener('dragover', e=>{ e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', ()=> dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e=>{ e.preventDefault(); dropZone.classList.remove('drag-over'); if(e.dataTransfer.files[0]) setFile(e.dataTransfer.files[0]); });
+dropZone.addEventListener('click', ()=> fileInput.click());
+dropZone.addEventListener('keydown', e=>{ if(e.key==='Enter'||e.key===' ') fileInput.click(); });
+fileInput.addEventListener('change', ()=>{ if(fileInput.files[0]) setFile(fileInput.files[0]); });
+removeBtn.addEventListener('click', e=>{ e.stopPropagation(); clearFile(); });
+
+// ── PDF helpers ───────────────────────────────────────────────────────────────
+const PW = 210, PH = 297, ML = 15, MR = 15, MT = 18, MB = 15;
+const TW = PW - ML - MR;
+
+function makePDF(){ return new jsPDF({ unit:'mm', format:'a4' }); }
+
+function splitLines(doc, text, maxW, size){
+  doc.setFontSize(size);
+  return doc.splitTextToSize(String(text), maxW);
+}
+
+// Draw a filled rounded rect
+function fillRect(doc, x, y, w, h, r, hex){
+  doc.setFillColor(hex);
+  doc.roundedRect(x, y, w, h, r, r, 'F');
+}
+
+// Write wrapped text, return new Y
+function writeText(doc, text, x, y, opts={}){
+  const { size=10, color='#1a1a2e', maxW=TW, lineH=5.5 } = opts;
+  doc.setFontSize(size);
+  doc.setTextColor(color);
+  const lines = doc.splitTextToSize(String(text), maxW);
+  lines.forEach(line => {
+    checkPage(doc, y, lineH);
+    doc.text(line, x, y);
+    y += lineH;
+  });
+  return y;
+}
+
+let _doc, _curY;
+function checkPage(doc, y, needed=6){
+  if(y + needed > PH - MB){
+    doc.addPage();
+    _curY = MT;
+  }
+}
+
+// Code block with background
+function writeCodeBlock(doc, code, y, label=null, bgHex='#f3f4f6', labelColor='#6366f1'){
+  const lines = code.split('\n');
+  const lineH  = 4.5;
+  const size   = 8;
+  const pad    = 3;
+
+  if(label){
+    checkPage(doc, y, 6);
+    doc.setFontSize(7.5);
+    doc.setTextColor(labelColor);
+    doc.setFont('courier','bold');
+    doc.text(label, ML, y);
+    y += 5;
+    doc.setFont('courier','normal');
+  }
+
+  // Calculate total height needed for bg rect
+  let wrappedLines = [];
+  doc.setFontSize(size);
+  lines.forEach(l => {
+    const wl = doc.splitTextToSize(l||' ', TW - pad*2);
+    wrappedLines.push(...wl);
+  });
+
+  const blockH = wrappedLines.length * lineH + pad * 2;
+
+  // If block overflows page, just start a new page
+  if(y + blockH > PH - MB && blockH < PH - MT - MB){
+    doc.addPage(); y = MT;
+  }
+
+  fillRect(doc, ML, y, TW, Math.min(blockH, PH - MB - y), 2, bgHex);
+  doc.setFontSize(size);
+  doc.setTextColor('#1e1e2e');
+  doc.setFont('courier','normal');
+
+  let ty = y + pad + lineH - 1;
+  wrappedLines.forEach(line => {
+    if(ty > PH - MB){ doc.addPage(); ty = MT + lineH; fillRect(doc, ML, MT, TW, PH-MT-MB, 2, bgHex); }
+    doc.text(line, ML + pad, ty);
+    ty += lineH;
+  });
+
+  y = Math.min(ty, PH - MB) + pad;
+  return y > PH - MB ? (doc.addPage(), MT) : y;
+}
+
+// ── Markdown renderer ─────────────────────────────────────────────────────────
+function renderMarkdown(doc, md, startY){
+  let y = startY;
+  const lines = md.split('\n');
+  for(let i=0; i<lines.length; i++){
+    const line = lines[i];
+    checkPage(doc, y, 7);
+    if(line.startsWith('### ')){
+      y = writeText(doc, line.slice(4), ML, y, {size:12, color:'#1a1a2e'}); y+=1;
+    } else if(line.startsWith('## ')){
+      y = writeText(doc, line.slice(3), ML, y, {size:14, color:'#1a1a2e'}); y+=2;
+    } else if(line.startsWith('# ')){
+      y = writeText(doc, line.slice(2), ML, y, {size:17, color:'#1a1a2e'}); y+=3;
+    } else if(line.trim()==='' ){
+      y += 3;
+    } else if(line.startsWith('- ') || line.startsWith('* ')){
+      const txt = '• ' + line.slice(2).replace(/\*\*(.+?)\*\*/g,'$1').replace(/`(.+?)`/g,'$1');
+      y = writeText(doc, txt, ML+3, y, {size:10, color:'#374151', maxW:TW-3});
+    } else {
+      const txt = line.replace(/\*\*(.+?)\*\*/g,'$1').replace(/`(.+?)`/g,'$1').replace(/\*(.+?)\*/g,'$1');
+      y = writeText(doc, txt, ML, y, {size:10, color:'#374151'});
+    }
+  }
+  return y + 2;
+}
+
+// ── .ipynb converter ──────────────────────────────────────────────────────────
+async function convertNotebook(text, fileName){
+  const nb  = JSON.parse(text);
+  const doc = makePDF();
+  let y     = MT;
+
+  // Title
+  doc.setFont('helvetica','bold');
+  y = writeText(doc, fileName.replace('.ipynb',''), ML, y, {size:20, color:'#1a1a2e'}); y+=2;
+  doc.setDrawColor('#6366f1'); doc.setLineWidth(0.5);
+  doc.line(ML, y, PW-MR, y); y+=6;
+
+  const cells = nb.cells || nb.worksheets?.[0]?.cells || [];
+
+  for(let ci=0; ci<cells.length; ci++){
+    const cell   = cells[ci];
+    const source = Array.isArray(cell.source) ? cell.source.join('') : (cell.source||'');
+    const type   = cell.cell_type;
+
+    checkPage(doc, y, 10);
+
+    if(type==='markdown'){
+      doc.setFont('helvetica','normal');
+      y = renderMarkdown(doc, source, y);
+      y += 2;
+
+    } else if(type==='code'){
+      doc.setFont('courier','normal');
+      if(source.trim()){
+        y = writeCodeBlock(doc, source, y, `In [${ci+1}]:`, '#f0f0f8', '#6366f1');
+        y += 2;
+      }
+
+      // outputs
+      const outputs = cell.outputs || [];
+      for(const out of outputs){
+        const otype = out.output_type;
+
+        // image output
+        const imgData = out.data?.['image/png'] || out.data?.['image/jpeg'];
+        if(imgData){
+          const b64 = Array.isArray(imgData) ? imgData.join('') : imgData;
+          const fmt2 = out.data?.['image/png'] ? 'PNG' : 'JPEG';
+          try{
+            checkPage(doc, y, 60);
+            const imgW = TW * 0.85;
+            doc.addImage('data:image/'+fmt2.toLowerCase()+';base64,'+b64, fmt2, ML, y, imgW, 0);
+            // get rendered height
+            const props = doc.getImageProperties('data:image/'+fmt2.toLowerCase()+';base64,'+b64);
+            y += (imgW * props.height / props.width) + 4;
+          } catch(e){ /* skip bad image */ }
+          continue;
+        }
+
+        // text output
+        let txt = out.text || out.data?.['text/plain'] || '';
+        if(Array.isArray(txt)) txt = txt.join('');
+        if(otype==='error'){
+          txt = (out.ename||'Error') + ': ' + (out.evalue||'');
+          if(txt.trim()) y = writeCodeBlock(doc, txt, y, `Error:`, '#fff0f0', '#ef4444');
+        } else if(txt.trim()){
+          y = writeCodeBlock(doc, txt.trim(), y, `Out [${ci+1}]:`, '#fafafa', '#6b7280');
+        }
+        y += 2;
+      }
+      y += 3;
+    } else if(type==='raw' && source.trim()){
+      y = writeCodeBlock(doc, source, y, 'Raw:', '#fafafa', '#6b7280');
+      y += 3;
+    }
+  }
+
+  return doc.output('blob');
+}
+
+// ── .py converter ─────────────────────────────────────────────────────────────
+async function convertPython(text, fileName){
+  const doc = makePDF();
+  let y = MT;
+
+  doc.setFont('helvetica','bold');
+  y = writeText(doc, fileName, ML, y, {size:18, color:'#1a1a2e'}); y+=2;
+  doc.setDrawColor('#6366f1'); doc.setLineWidth(0.5);
+  doc.line(ML, y, PW-MR, y); y+=6;
+
+  y = writeCodeBlock(doc, text, y, null, '#f8f8fc', '#6366f1');
+  return doc.output('blob');
+}
+
+// ── Main convert handler ──────────────────────────────────────────────────────
+convertBtn.addEventListener('click', async ()=>{
+  if(!selectedFile) return;
+  convertBtn.disabled = true;
+  progWrap.style.display = 'block';
+  clearStatus(); hideDl();
+
+  try{
+    const text = await selectedFile.text();
+    const ext  = selectedFile.name.split('.').pop().toLowerCase();
+    const blob = ext==='ipynb'
+      ? await convertNotebook(text, selectedFile.name)
+      : await convertPython(text, selectedFile.name);
+
+    pdfBlob = blob;
+    const pdfName = selectedFile.name.replace(/\.(ipynb|py)$/i,'.pdf');
+
+    dlBtn.style.display = 'flex';
+    dlBtn.onclick = ()=>{
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(pdfBlob);
+      a.download = pdfName;
+      a.click();
+    };
+    showStatus('success', '<strong>'+pdfName+'</strong> is ready to download.');
+  } catch(err){
+    showStatus('error', 'Conversion failed: '+err.message);
+  } finally{
+    progWrap.style.display = 'none';
+    convertBtn.disabled = false;
+  }
+});
+</script>
+</body>
+</html>
